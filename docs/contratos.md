@@ -153,41 +153,41 @@ public String toString();
 
 ### Responsabilidad
 
-`EstadoWarp` define el contrato común que deben cumplir todos los estados del motor Warp. 
-Cada implementación determina qué operaciones son válidas para el estado actual y cuál es el siguiente estado cuando se realiza una transición válida.
+`EstadoWarp` define el contrato común de los estados del motor Warp. Cada
+implementación determina el tipo de salto que se produce, cuántos casilleros
+avanza la nave y cuál es el estado siguiente.
 
-Las clases que implementan esta interfaz son `Disponible`,
-`PreparandoSalto`, `EnWarp` y `Enfriamiento`.
+Las clases que implementan esta interfaz son `Disponible`, `PreparandoSalto` y
+`Enfriamiento`.
 
-### Operaciones de transición
+### Operaciones
 
 ```java
-Evento prepararSalto();
-Evento saltar();
-Evento enfriar();
-
+ResultadoSalto saltar();
+ResultadoSalto saltarWarp(boolean energiaSuficiente);
 ```
 
 #### Precondiciones
 
-- La operación debe ser invocada a través del motor, quien delega a su estado actual.
+- La operación debe ser invocada a través del motor, que delega en su estado actual.
 
 #### Postcondiciones
 
-- Devuelve un `Evento` no nulo.
-- Si la operación es válida para el estado:
-  - solicita a `MotorWarp` el cambio al estado siguiente;
-  - el evento informa la transición realizada.
-- Si la operación es inválida:
-  - solicita a `MotorWarp` el registro de un error;
-  - el estado actual del motor no cambia;
+- Devuelve un `ResultadoSalto` no nulo.
+- `Disponible`:
+  - `saltar()` devuelve un salto normal de 1 casillero y no cambia de estado;
+  - `saltarWarp(true)` devuelve un salto Warp de 2 casilleros y el motor pasa a
+    `Enfriamiento`; `saltarWarp(false)` equivale a `saltar()`.
+- `Enfriamiento`: `saltar()` y `saltarWarp(...)` devuelven un resultado de tipo
+  `ENFRIAMIENTO` de 1 casillero y el motor pasa a `PreparandoSalto` con 0 turnos.
+- `PreparandoSalto`: `saltar()` y `saltarWarp(...)` devuelven un salto normal de
+  1 casillero y cuentan un turno; al completar 2 turnos el motor pasa a
+  `Disponible`.
 
 #### Invariantes
 
-- Cada implementación respeta las reglas de transición correspondientes a su estado.
-- Una operación inválida no modifica el estado del motor.
-- Todas las operaciones definidas por la interfaz devuelven un evento
-  `Evento`.
+- Cada estado respeta las reglas de transición correspondientes.
+- Los estados no consumen recursos de la nave; solo determinan el movimiento.
 
 ---
 
@@ -195,11 +195,9 @@ Evento enfriar();
 
 ### Responsabilidad
 
-`MotorWarp` administra el estado actual del motor y delega cada operación al objeto que representa dicho estado. 
-También genera un `Evento` utilizado para registrar una transición válida o inválida.
-
-`MotorWarp` no registra los eventos directamente en una `Bitacora`. Devuelve los eventos a su llamador, que se encarga de
-registrarlos.
+`MotorWarp` administra el estado actual del motor y delega en él cada operación.
+Es el contexto del patrón State. No registra eventos ni consume recursos: devuelve
+resultados a su llamador (`Nave`), que aplica los costos.
 
 ### Constructor
 
@@ -214,108 +212,108 @@ public MotorWarp();
 #### Postcondiciones
 
 - El motor queda inicializado en el estado `Disponible`.
-- El objeto de estado actual queda asociado al motor.
 
 #### Invariantes
 
-- El estado actual nunca es `null`.
-- El motor siempre tiene exactamente un estado actual.
-- El estado actual implementa `EstadoWarp`.
+- El estado actual nunca es `null` y el motor tiene exactamente un estado actual.
 
-### `getEstado`
+### `saltar`
 
 ```java
-public String getEstado();
+public ResultadoSalto saltar();
 ```
 
 #### Precondiciones
 
-- El motor debe estar correctamente inicializado.
+- Ninguna.
 
 #### Postcondiciones
 
-- Devuelve el nombre del estado actual.
+- Delega en el estado actual y devuelve su `ResultadoSalto`.
+- El motor puede cambiar de estado según las reglas de `EstadoWarp`.
 
-#### Invariantes
-
-- El nombre devuelto corresponde al estado que controla actualmente al
-  motor.
-
-### Operaciones de transición
+### `saltarWarp`
 
 ```java
-public Evento prepararSalto();
-public Evento saltar();
-public Evento enfriar();
-
+public ResultadoSalto saltarWarp();
 ```
 
 #### Precondiciones
 
-- El motor debe estar inicializado.
-
-#### Postcondiciones generales
-
-- Se delega la operación al estado actual.
-- Se devuelve un `Evento` no nulo.
-- Si la transición es válida:
-  - el motor cambia al estado siguiente;
-  - devuelve un evento de tipo `MOTOR_WARP` cuya descripción es `"Cambio de estado a "` seguida del nombre del nuevo estado.
-- Si la transición es inválida:
-  - el motor conserva su estado actual;
-  - devuelve un evento de tipo `MOTOR_WARP` con la descripción `"Transición inválida"`.
-
-#### Invariantes
-
-- El motor siempre permanece en uno de los estados definidos.
-- Una transición inválida no cambia el estado.
-- Cada invocación devuelve un evento que puede ser registrado en la bitacora.
-
-### `cambiarEstado`
-
-```java
-Evento cambiarEstado(EstadoWarp estado);
-```
-
-Este método tiene visibilidad de paquete y es utilizado por los estados
-concretos para solicitar una transición.
-
-#### Precondiciones
-
-- El nuevo estado debe implementar `EstadoWarp`.
+- Ninguna.
 
 #### Postcondiciones
 
-- El estado recibido pasa a ser el estado actual del motor.
-- Se devuelve un evento que describe el nuevo estado.
+- Delega en el estado actual y devuelve su `ResultadoSalto`.
+- Solo ejecuta un salto Warp si el motor está `Disponible` y `energiaSuficiente`
+  es `true`; en cualquier otro caso se realiza un salto normal.
 
-#### Invariantes
-
-- El estado actual nunca queda en `null`.
-- El cambio de estado solo se realiza a través de una transición definida
-  por el patrón State.
-
-### `registrarError`
+### `puedeSaltarWarp`
 
 ```java
-Evento registrarError();
+public boolean puedeSaltarWarp();
 ```
-
-Este método tiene visibilidad de paquete y es utilizado por los estados
-cuando una operación no está permitida.
-
-#### Precondiciones
-
-- El motor debe estar inicializado.
 
 #### Postcondiciones
 
-- Se devuelve un evento que informa una transición inválida.
-- El estado actual no cambia.
+- Devuelve `true` si y solo si el estado actual es `Disponible`.
+- No modifica el motor.
+
+### `toString`
+
+```java
+public String toString();
+```
+
+#### Postcondiciones
+
+- Devuelve el nombre del estado actual (`"Disponible"`, `"Preparando salto (n/2)"`
+  o `"Enfriamiento"`).
+
+### `cambiarEstado` y `resultado`
+
+```java
+void cambiarEstado(EstadoWarp estado);
+ResultadoSalto resultado(TipoResultadoSalto tipo, int casilleros, String descripcion);
+```
+
+Ambos métodos tienen visibilidad de paquete y los usan los estados concretos.
+
+#### Postcondiciones
+
+- `cambiarEstado` establece el estado recibido como estado actual.
+- `resultado` crea un `ResultadoSalto` con los datos indicados.
 
 #### Invariantes
 
-- Una operación inválida nunca altera el estado del motor.
+- El cambio de estado solo ocurre a través de una transición definida por los
+  estados.
+
+---
+
+## `ResultadoSalto` y `TipoResultadoSalto`
+
+### Responsabilidad
+
+`ResultadoSalto` describe lo que produjo una operación del motor: el tipo de
+salto, la cantidad de casilleros que avanza la nave y una descripción.
+`TipoResultadoSalto` toma los valores `SALTO_NORMAL`, `SALTO_WARP`,
+`ENFRIAMIENTO` e `INVALIDO`.
+
+### Consultas
+
+```java
+public TipoResultadoSalto getTipo();
+public int getCasillerosAvanzados();
+public String getDescripcion();
+public boolean huboMovimiento();
+```
+
+#### Postcondiciones
+
+- Devuelven los valores con los que se creó el resultado, que es inmutable.
+- `huboMovimiento` devuelve `true` si y solo si `getCasillerosAvanzados()` es
+  mayor que cero.
 
 ---
 
@@ -530,6 +528,18 @@ public AsistenteComando seleccionarNave(String nombreNave);
 - Si encuentra una nave cuyo nombre coincide exactamente con `nombreNave` (sensible a mayúsculas y minúsculas), la establece como asistente en operación y la devuelve.
 - Si no encuentra coincidencia, incluso cuando `nombreNave` es `null`, devuelve `null` y no cambia el asistente en operación.
 
+### `seleccionarAsistente`
+
+```java
+public void seleccionarAsistente(AsistenteComando asistente);
+```
+
+#### Precondiciones
+- El asistente debe estar registrado en el universo.
+
+#### Postcondiciones
+- `asistenteEnOperacion` referencia exactamente al asistente recibido. Si no está registrado, se lanza IllegalArgumentException y no se modifica la selección actual.
+
 ### `getAsistenteEnOperacion`
 
 ```java
@@ -581,43 +591,6 @@ public AsistenteComando(Nave nave);
 
 #### Invariantes
 - Cada asistente opera exactamente una única nave a lo largo de su ciclo de vida.   
-
-### `verificarDisponibilidadParaMision`
-
-```java
-public void verificarDisponibilidadParaMision(int combustibleNecesario, int energiaNecesaria, int desgasteGenerado)
-throws RecursoInsuficienteExcepcion, OperacionRecursoInvalidaExcepcion;
-```
-
-#### Precondiciones
-- Ninguna.
-
-#### Postcondiciones
-- Si el motor está en estado "Disponible" y la nave cuenta con combustible, energía y margen de desgaste suficiente, la ejecución concluye normalmente.   
-- Si el motor no está disponible, lanza OperacionRecursoInvalidaExcepcion.   
-- Si alguno de los recursos es insuficiente, lanza RecursoInsuficienteExcepcion.   
-Las excepciones son registradas en la bitacora.
-- No altera los recursos de la nave.   
-
-#### Invariantes
-- No modifica el estado del motor ni los consumos de la nave si se produce una falla.   
-
-### `OrdenarSaltoWarp`
-
-```java
-public void ordenarSaltoWarp();
-```
-
-#### Precondiciones
-- El motor de la nave debe encontrarse en estado "Disponible".   
-
-#### Postcondiciones
-- Ejecuta en secuencia: prepararSalto() -> saltar() -> enfriar().   
-- El motor concluye en estado "Disponible".   
-- Registra cada transición como un Evento en la bitácora.   
-
-#### Invariantes
-- La bitácora incrementa su tamaño según los eventos generados.   
 
 ### `getNombreNave`
 
@@ -718,47 +691,85 @@ public String getEstadoMotorWarp();
 
 - Devuelve el nombre del estado actual del motor Warp.
 
-### `prepararSalto`
-
-```java
-public void prepararSalto();
-```
-
-#### Precondiciones
-
-- Ninguna; la validez de la operación depende del estado actual del motor Warp.
-
-#### Postcondiciones
-
-- Delega la operación al motor Warp y registra en la bitácora el evento devuelto, incluso si la transición es inválida.
-
 ### `saltar`
 
 ```java
-public void saltar();
+public ResultadoSalto saltar() throws RecursoInsuficienteExcepcion, OperacionRecursoInvalidaExcepcion;
 ```
 
 #### Precondiciones
 
-- Ninguna; la validez de la operación depende del estado actual del motor Warp.
+- La nave debe tener combustible suficiente para un salto normal.
 
 #### Postcondiciones
 
-- Delega la operación al motor Warp y registra en la bitácora el evento devuelto, incluso si la transición es inválida.
+- Delega en `Nave.saltar()` y devuelve el `ResultadoSalto`.
+- Registra el resultado en la bitácora como evento de tipo `MOTOR_WARP`
+  (o `ERROR` si el tipo es `INVALIDO`).
+- Si falla por recursos, registra el error en la bitácora y relanza la excepción.
 
-### `enfriar`
+### `saltarWarp`
 
 ```java
-public void enfriar();
+public ResultadoSalto saltarWarp() throws RecursoInsuficienteExcepcion, OperacionRecursoInvalidaExcepcion;
 ```
 
 #### Precondiciones
 
-- Ninguna; la validez de la operación depende del estado actual del motor Warp.
+- Ninguna; si el Warp no está disponible, se realiza un salto normal.
 
 #### Postcondiciones
 
-- Delega la operación al motor Warp y registra en la bitácora el evento devuelto, incluso si la transición es inválida.
+- Delega en `Nave.saltarWarp()` y registra el resultado igual que `saltar`.
+
+### `puedeSaltarWarp`
+
+```java
+public boolean puedeSaltarWarp();
+```
+
+#### Postcondiciones
+
+- Devuelve `true` si el motor está `Disponible` y la nave tiene al menos 5 de
+  energía. No modifica la nave.
+
+### `agregarGemas`
+
+```java
+public void agregarGemas(int cantidad) throws OperacionRecursoInvalidaExcepcion;
+```
+
+#### Precondiciones
+
+- `cantidad` debe ser positiva.
+
+#### Postcondiciones
+
+- Suma las gemas a la nave y registra el evento de tipo `RECURSOS`.
+- Si `cantidad` no es positiva, no cambia nada y se lanza la excepción.
+
+### `registrarInforme` y `getHistorialInformes`
+
+```java
+public void registrarInforme(InformeMision informe);
+public ArrayList<InformeMision> getHistorialInformes();
+```
+
+#### Postcondiciones
+
+- `registrarInforme` agrega el informe al historial y notifica a los
+  `ObservadorMision`.
+- `getHistorialInformes` devuelve una copia del historial.
+
+### `naveDestruida`
+
+```java
+public boolean naveDestruida();
+```
+
+#### Postcondiciones
+
+- Devuelve si la nave está destruida. No modifica la nave.
 
 ### `getCombustible`
 
@@ -1396,6 +1407,21 @@ public void verificarDisponibilidadRecursos(int combustibleNecesario, int energi
 - Si el desgaste actual más `desgasteGenerado` supera 100, lanza `OperacionRecursoInvalidaExcepcion`.
 - Si todos los requisitos se cumplen, termina normalmente sin modificar los recursos.
 
+### `reducirEnergia`
+
+```java
+public void reducirEnergia(int cantidad) throws OperacionRecursoInvalidaExcepcion;
+```
+
+#### Precondiciones
+
+- `cantidad` debe ser mayor o igual a cero.
+
+#### Postcondiciones
+
+- Si `cantidad` es negativa, lanza `OperacionRecursoInvalidaExcepcion` y no modifica la energía.
+- Si es válida, reduce la energía en esa cantidad, sin permitir que sea menor que cero.
+
 ---
 
 ## `Nave`
@@ -1638,6 +1664,22 @@ public void consumirEnergia(int cantidad) throws RecursoInsuficienteExcepcion, O
 - Si la cantidad supera la energía disponible, lanza `RecursoInsuficienteExcepcion`.
 - En ambos casos de error, la energía no se modifica.
 
+### `recibirDanioEnergia`
+
+```java
+public void recibirDanioEnergia(int cantidad) throws OperacionRecursoInvalidaExcepcion;
+```
+
+#### Precondiciones
+
+- `cantidad` debe ser mayor o igual a cero.
+
+#### Postcondiciones
+
+- Delega la operación en `Recursos.reducirEnergia()`.
+- Si el daño es negativo, propaga `OperacionRecursoInvalidaExcepcion`.
+- Si el daño es válido, actualiza los recursos, verifica si la nave fue destruida y notifica a sus observadores.
+
 ### `getDesgaste`
 
 ```java
@@ -1732,53 +1774,67 @@ public String getEstadoMotorWarp();
 - Devuelve el nombre del estado actual del motor Warp.
 - No modifica el estado del motor ni de la nave.
 
-### `prepararSalto`
-
-```java
-public Evento prepararSalto();
-```
-
-#### Precondiciones
-
-- Ninguna.
-
-#### Postcondiciones
-
-- Delegada en `MotorWarp` la operación de preparación del salto.
-- Devuelve el `Evento` producido por la transición del motor.
-- No registra el evento en una `Bitacora`.
-
 ### `saltar`
 
 ```java
-public Evento saltar();
+public ResultadoSalto saltar() throws RecursoInsuficienteExcepcion, OperacionRecursoInvalidaExcepcion;
 ```
 
 #### Precondiciones
 
-- Ninguna.
+- La nave debe tener al menos 2 unidades de combustible.
 
 #### Postcondiciones
 
-- Delegada en `MotorWarp` la operación de salto.
-- Devuelve el `Evento` generado por la transición del motor.
-- No modifica los recursos de la nave de forma directa.
+- Si falta combustible, se lanza la excepción antes de modificar el motor.
+- Delega en el motor y aplica los costos según el resultado: 2 de combustible
+  si el salto es normal o de enfriamiento, y 3 de desgaste adicionales si es de
+  enfriamiento (sin superar el máximo).
+- Verifica la destrucción de la nave y notifica a los observadores.
 
-### `enfriar`
+### `saltarWarp`
 
 ```java
-public Evento enfriar();
+public ResultadoSalto saltarWarp() throws RecursoInsuficienteExcepcion, OperacionRecursoInvalidaExcepcion;
 ```
 
 #### Precondiciones
 
-- Ninguna.
+- Si el Warp está disponible, la nave debe tener al menos 5 de energía.
 
 #### Postcondiciones
 
-- Delegada en `MotorWarp` la operación de enfriamiento.
-- Devuelve el `Evento` generado por la transición del motor.
-- No registra ni persiste el evento en una bitácora.
+- Si el Warp no puede usarse (motor no disponible o energía menor a 5), realiza
+  un salto normal.
+- Si puede usarse, delega en el motor y consume 5 de energía.
+- Verifica la destrucción de la nave y notifica a los observadores.
+
+### `puedeSaltarWarp`
+
+```java
+public boolean puedeSaltarWarp();
+```
+
+#### Postcondiciones
+
+- Devuelve `true` si el motor está `Disponible` y la energía es al menos 5.
+
+### `getGemas` y `agregarGemas`
+
+```java
+public int getGemas();
+public void agregarGemas(int cantidad) throws OperacionRecursoInvalidaExcepcion;
+```
+
+#### Precondiciones
+
+- `agregarGemas`: `cantidad` debe ser positiva.
+
+#### Postcondiciones
+
+- `agregarGemas` suma la cantidad al total y notifica a los observadores. Si la
+  cantidad no es positiva, no cambia nada y se lanza la excepción.
+- `getGemas` devuelve el total acumulado (inicia en 0).
 
 #### Invariantes
 
@@ -1798,22 +1854,25 @@ public Evento enfriar();
 
 ### Responsabilidad
 
-Clase abstracta que define el flujo común de una misión mediante el patrón Template Method. Las subclases implementan la ejecución y la evaluación del resultado.
+Clase abstracta que define el flujo común de una misión mediante el patrón
+Template Method, en cuatro fases: preparar, ejecutar, evaluar y cerrar. Las
+subclases implementan la evaluación y, opcionalmente, amplían la ejecución, el
+cierre y la elección del objetivo.
 
 ### Constructor
 
 ```java
-public Mision(String nombre, int combustibleNecesario, int energiaNecesaria, int desgasteNecesario);
+public Mision(String nombre, Destino destino, Tablero tablero);
 ```
+
 #### Precondiciones
 
-- Sin precondiciones.
+- `destino` y `tablero` no deben ser `null`. El constructor no lo valida.
 
 #### Postcondiciones
 
-- Se crea una mision con el nombre y los recursos indicados.
-- Inicializa el resultado como `FALLO`, los consumos en cero y las listas de acciones y observaciones vacías.
-
+- Se crea una misión con el nombre indicado, el resultado `FALLO`, los consumos
+  en cero y las listas de acciones y observaciones vacías.
 
 ### `realizarMision`
 
@@ -1827,22 +1886,100 @@ public final InformeMision realizarMision(AsistenteComando asistente);
 
 #### Postcondiciones
 
-- Ejecuta, en orden, `preparar`, `ejecutar`, `evaluar` y `finalizar`.
-- Si la tripulación o los recursos no cumplen los requisitos, o si ocurre una `OperacionRecursoInvalidaExcepcion`, `RecursoInsuficienteExcepcion` o `TripulacionInvalidaExcepcion`, establece el resultado `FALLO` y agrega el mensaje de la excepción a las observaciones. Estas excepciones no se propagan al llamador.
-- Para las excepciones anteriores, continúa con `finalizar` y devuelve un `InformeMision`.
-- Si el resultado es `EXITO`, ordena el salto Warp antes de obtener el estado final de la nave para el informe.
-- Registra en la bitácora el informe como evento de tipo `INFORME`. Al superar la preparación, también registra el inicio como evento de tipo `MISION`.
+- Ejecuta en orden `preparar`, `ejecutar`, `evaluar` y `cerrar`.
+- Si la nave resulta destruida durante la ejecución, el resultado es `FALLO` y se
+  agrega una observación.
+- Ante una `OperacionRecursoInvalidaExcepcion`, `RecursoInsuficienteExcepcion`,
+  `TripulacionInvalidaExcepcion`, `NaveDestruidaExcepcion` o
+  `InterruptedException`, establece `FALLO` y agrega el mensaje a las
+  observaciones. Estas excepciones no se propagan.
+- Siempre devuelve un `InformeMision`, que se registra en el historial de
+  informes del asistente. El informe no se asienta en la bitácora: el asistente
+  guarda por separado los informes y la bitácora.
+- Ante una excepción registra además un evento `ERROR` en la bitácora. Si el
+  informe ya se había generado en `evaluar`, no se genera otro ante un error posterior durante cerrar().
 
 #### Invariantes
 
-- El orden del flujo de ejecución no puede ser alterado por las subclases porque `realizarMision` es `final`.
+- Las subclases no pueden alterar el orden de las fases porque `realizarMision`
+  es `final`.
+
+### `preparar`
+
+#### Precondiciones
+
+- La tripulación debe ser válida y la nave no debe estar destruida.
+
+#### Postcondiciones
+
+- Verifica en una sola operación que existan combustible, energía y tolerancia al
+  desgaste para el consumo inicial más el radar de largo alcance. Si no alcanzan,
+  falla sin modificar la nave.
+- Elige el objetivo (`elegirObjetivo`), calcula la ruta con el radar de largo
+  alcance (5 de energía) y registra los eventos de inicio y de ruta.
+
+### `ejecutar`
+
+#### Postcondiciones
+
+- Consume los recursos iniciales: 4 de combustible, 4 de desgaste y la energía
+  propia de la misión.
+- Mientras haya ruta y la nave no esté destruida: inspecciona la casilla actual e
+  interactúa con su elemento (sin repetir la interacción ya ocurrida al llegar a
+  esa casilla en el turno anterior), escanea con el radar de corto alcance (1 de
+  energía), realiza un salto Warp si hay un elemento adelante y el motor puede
+  saltar (si no, un salto normal), mueve la nave en el tablero, interactúa con el elemento de la casilla a la que
+  llegó y da el turno al `Destino`.
+- Cada turno incluye una pausa para que la vista muestre el avance.
+
+### `evaluar`
+
+```java
+protected abstract InformeMision evaluar(AsistenteComando asistente);
+```
+
+#### Postcondiciones
+
+- La subclase fija el resultado (`EXITO` o `FALLO`) y devuelve el informe
+  generado con `generarInforme`.
+- El informe describe lo ocurrido en el trayecto (acciones, consumos, desgaste,
+  estado de la nave y observaciones). No incluye las acciones finales de
+  `cerrar`.
+
+### `cerrar`
+
+```java
+protected void cerrar(AsistenteComando asistente) throws OperacionRecursoInvalidaExcepcion, RecursoInsuficienteExcepcion;
+```
+
+#### Postcondiciones
+
+- Por defecto registra en la bitácora si la misión se cumplió o si la nave no
+  alcanzó el objetivo.
+- Las subclases lo redefinen para aplicar sobre la nave los recursos ganados o
+  entregados, y luego llaman a `super.cerrar`.
+- Estas acciones finales no forman parte del informe de la misión.
+
+### Ganchos
+
+- `protected abstract int getEnergiaInicial()`: energía adicional que consume la
+  misión al comenzar.
+- `protected Posicion elegirObjetivo(Posicion origen)`: por defecto devuelve el
+  objetivo que sortea el tablero.
 
 ### Misiones concretas
 
-- `Mision01` ("M-01 - Intercepcion y asistencia"): requiere 4 unidades de combustible, 5 de energía y 4 de desgaste.
-- `Mision02` ("M-02 - Recoleccion"): requiere 4 unidades de combustible, 5 de energía y 4 de desgaste.
-- `Mision03` ("M-03 - Retorno seguro"): requiere 4 unidades de combustible, 0 de energía y 4 de desgaste.
-- Cada misión concreta registra una acción principal y establece `EXITO` si su ejecución termina y la evaluación correspondiente se completa; ante las excepciones de dominio capturadas, el resultado es `FALLO`.
+- `Mision01` ("M-01 - Intercepcion y asistencia"): energía inicial 5. Al llegar,
+  la nave debe conservar más energía y combustible que el auxilio solicitado
+  (aleatorio de 0 a 50 cada uno); si no, el resultado es `FALLO`. Si tiene éxito,
+  en `cerrar` verifica de nuevo que los recursos alcancen y descuenta el auxilio.
+- `Mision02` ("M-02 - Recoleccion"): energía inicial 10. Si llega al objetivo,
+  obtiene de 20 a 100 gemas, que se sortean y se suman a la nave en `cerrar`.
+- `Mision03` ("M-03 - Retorno seguro"): energía inicial 0. El objetivo es la base
+  de origen: no redefine la elección del objetivo y usa el que fija el tablero (no
+  vuelve al centro). Si llega, en `cerrar` recarga combustible y
+  energía al máximo y reinicia el desgaste.
+- Las tres consumen 4 de combustible y 4 de desgaste al comenzar.
 
 ---
 
@@ -1872,7 +2009,7 @@ public InformeMision(
 
 #### Postcondiciones
 
-- Almacena los valores recibidos, incluidas las referencias a las listas, sin crear copias.
+- Almacena los valores recibidos. Las listas de acciones y observaciones se copian, por lo que cambios posteriores sobre las listas originales no afectan al informe.
 
 ### `getMisionEjecutada`
 
@@ -2030,3 +2167,597 @@ public String toString();
 
 - Devuelve una representación textual de la misión, resultado, acciones, recursos consumidos, estado final y observaciones.
 - No modifica el informe.
+
+
+---
+
+## `ElementoDelUniverso`
+
+### Responsabilidad
+
+Interfaz que implementan los objetos que pueden ocupar una casilla del tablero (`Nave`, `Asteroide` y `EstacionCarga`). Define cómo cada elemento afecta a la nave propia cuando coincide con ella en una casilla.
+
+### `interactuarCon`
+
+```java
+ResultadoInteraccion interactuarCon(Nave nave);
+```
+
+#### Precondiciones
+
+- `nave` no debe ser `null`.
+
+#### Postcondiciones
+
+- Se aplican sobre `nave` las consecuencias propias del elemento. Cada implementación concreta detalla cuáles.
+- Devuelve un `ResultadoInteraccion` no nulo con una descripción de lo ocurrido (por ejemplo, la energía perdida o los recursos recuperados).
+
+---
+
+## `ResultadoInteraccion`
+
+### Responsabilidad
+
+Describe el resultado de una interacción entre un elemento del universo y la nave.
+`AsistenteComando.interactuarCon` lo registra en la bitácora.
+
+### Constructor y consulta
+
+```java
+public ResultadoInteraccion(String descripcion);
+public String getDescripcion();
+```
+
+#### Postcondiciones
+
+- Almacena la descripción recibida y la devuelve sin modificarla.
+
+---
+
+## `Asteroide`
+
+### Responsabilidad
+
+Obstáculo espacial que, al coincidir con la nave, le descuenta un monto fijo de energía.
+
+### Constructor
+
+```java
+public Asteroide(int danioEnergia);
+```
+
+#### Precondiciones
+
+- `danioEnergia` no debe ser negativo.
+
+#### Postcondiciones
+- Si `danioEnergia` es negativo, lanza `ElementoDelUniversoInvalidoExcepcion` y no se crea el objeto
+- En caso contrario, se crea un asteroide con el daño indicado.
+
+### `getDanioEnergia`
+
+```java
+public int getDanioEnergia();
+```
+
+#### Precondiciones
+
+- Ninguna.
+
+#### Postcondiciones
+
+- Devuelve el daño de energía configurado. El asteroide no cambia.
+
+### `interactuarCon`
+
+```java
+public ResultadoInteraccion interactuarCon(Nave nave);
+```
+
+#### Precondiciones
+
+- `nave` no debe ser `null`.
+
+#### Postcondiciones
+
+- La energía de `nave` disminuye en `danioEnergia`, sin bajar de cero.
+- Se verifica la destrucción de la nave: si su energía llega a cero, la nave queda destruida.
+- El asteroide no cambia, por lo que puede impactar más de una vez.
+- Devuelve un `ResultadoInteraccion` no nulo con una descripción de lo ocurrido (por ejemplo, la energía perdida o los recursos recuperados).
+- El daño inválido se impide desde la construcción del asteroide. Si `recibirDanioEnergia()` propaga `OperacionRecursoInvalidaExcepcion`, 
+la interacción captura la excepción y comunica el error mediante el `ResultadoInteraccion`.
+
+---
+
+## `EstacionCarga`
+
+### Responsabilidad
+
+Ayuda espacial que reabastece a la nave con combustible y energía.
+
+### Constructor
+
+```java
+public EstacionCarga(int cargaCombustible, int cargaEnergia);
+```
+
+#### Precondiciones
+
+- `cargaCombustible` y `cargaEnergia` no deben ser negativos.
+
+#### Postcondiciones
+- Si alguna carga es negativa, lanza `ElementoDelUniversoInvalidoExcepcion` y no se crea el objeto.
+- En caso contrario, se crea una estación con las cargas indicadas.
+
+### `getCargaCombustible` y `getCargaEnergia`
+
+```java
+public int getCargaCombustible();
+public int getCargaEnergia();
+```
+
+#### Precondiciones
+
+- Ninguna.
+
+#### Postcondiciones
+
+- Devuelven las cargas configuradas. La estación no cambia.
+
+### `interactuarCon`
+
+```java
+public ResultadoInteraccion interactuarCon(Nave nave);
+```
+
+#### Precondiciones
+
+- `nave` no debe ser `null`.
+
+#### Postcondiciones
+
+- El combustible de `nave` aumenta en `min(cargaCombustible, espacio libre de combustible)`.
+- La energía de `nave` aumenta en `min(cargaEnergia, espacio libre de energía)`.
+- Solo se carga un recurso si el monto a transferir es positivo.
+- Ningún recurso supera la capacidad máxima de la nave.
+- La estación no se agota: sus cargas no cambian.
+- Si el cálculo produjera una carga inválida, se lanza `IllegalStateException`. Con las precondiciones cumplidas no debería ocurrir.
+- Devuelve un `ResultadoInteraccion` no nulo con una descripción de lo ocurrido (por ejemplo, la energía perdida o los recursos recuperados).
+
+---
+
+## `Ruta`
+
+### Responsabilidad
+
+Secuencia ordenada de posiciones que la nave debe recorrer hasta su destino, con un cursor que indica cuál es la siguiente.
+
+### Constructor
+
+```java
+public Ruta(List<Posicion> posiciones);
+```
+
+#### Precondiciones
+
+- `posiciones` no debe ser `null`.
+
+#### Postcondiciones
+
+- La ruta guarda una copia de la lista; modificar la lista original no la afecta.
+- El cursor queda al inicio.
+
+#### Invariantes
+
+- El índice del cursor es mayor o igual que cero y menor o igual que la cantidad de posiciones.
+
+### `tieneSiguiente`
+
+```java
+public boolean tieneSiguiente();
+```
+
+#### Precondiciones
+
+- Ninguna.
+
+#### Postcondiciones
+
+- Devuelve `true` si quedan posiciones por recorrer. No modifica la ruta.
+
+### `siguiente`
+
+```java
+public Posicion siguiente();
+```
+
+#### Precondiciones
+
+- Ninguna.
+
+#### Postcondiciones
+
+- Si quedan posiciones, devuelve la siguiente y avanza el cursor una posición.
+- Si no quedan, devuelve `null` y el cursor no cambia.
+
+### `verSiguiente`
+
+```java
+public Posicion verSiguiente();
+```
+
+#### Precondiciones
+
+- Ninguna.
+
+#### Postcondiciones
+
+- Devuelve la siguiente posición sin avanzar el cursor, o `null` si no quedan.
+
+### `getCantidadPosiciones`
+
+```java
+public int getCantidadPosiciones();
+```
+
+#### Postcondiciones
+
+- Devuelve la cantidad total de posiciones de la ruta, sin importar cuántas se hayan recorrido.
+
+### `reiniciar`
+
+```java
+public void reiniciar();
+```
+
+#### Postcondiciones
+
+- El cursor vuelve al inicio. Las posiciones no cambian.
+
+---
+
+## `RadarLargoAlcance`
+
+### Responsabilidad
+
+Componente de la nave que calcula el camino desde una posición de origen hasta un destino.
+
+### `calcularRuta`
+
+```java
+public Ruta calcularRuta(Posicion origen, Posicion destino);
+```
+
+#### Precondiciones
+
+- `origen` y `destino` no deben ser `null`.
+
+#### Postcondiciones
+
+- Devuelve una ruta que no incluye el origen y termina en el destino.
+- Primero recorre el eje x y luego el eje y, avanzando una casilla por vez.
+- La cantidad de posiciones es la suma de las diferencias absolutas entre ambas coordenadas; si origen y destino coinciden, la ruta queda vacía.
+- No consulta el tablero: la ruta no evita obstáculos.
+- No modifica ninguna de las posiciones recibidas.
+
+---
+
+## `RadarCortoAlcance`
+
+### Responsabilidad
+
+Componente de la nave que observa el entorno inmediato.
+
+### `escanear`
+
+```java
+public ElementoDelUniverso[][] escanear(Tablero tablero);
+```
+
+#### Precondiciones
+
+- `tablero` no debe ser `null`.
+
+#### Postcondiciones
+
+- Devuelve el resultado de `tablero.observarAlrededores()`: una matriz de 3 por 3 centrada en la nave, que ocupa la posición `[1][1]`.
+- Las casillas vacías o fuera del tablero se representan con `null`.
+- No modifica el tablero.
+
+---
+
+## `PlataformaDeCarga`
+
+### Responsabilidad
+
+Recurso compartido del problema Productor-Consumidor, implementado como monitor. Coordina el acceso de las generadoras de energía (que depositan baterías) y de las naves consumidoras (que las retiran), y notifica los acontecimientos a sus observadores.
+
+### Constructores
+
+```java
+public PlataformaDeCarga(int capacidadMaxima, int cantBateriasInicial);
+public PlataformaDeCarga();
+```
+
+#### Precondiciones
+
+- `capacidadMaxima` debe ser positiva.
+- `cantBateriasInicial` debe estar entre `0` y `capacidadMaxima`. Los constructores no lo validan.
+
+#### Postcondiciones
+
+- Se crea una plataforma con la capacidad y la cantidad inicial indicadas.
+- El constructor sin parámetros crea una plataforma de capacidad 5 y vacía.
+
+#### Invariantes
+
+- La cantidad de baterías está siempre entre `0` y `capacidadMaxima`.
+- A lo sumo un hilo a la vez ejecuta `depositarBateria` o `retirarBateria`.
+
+### `depositarBateria`
+
+```java
+public synchronized void depositarBateria(String idGeneradora) throws InterruptedException;
+```
+
+#### Precondiciones
+
+- Ninguna sobre el estado de la plataforma: si está llena, el hilo espera.
+
+#### Postcondiciones
+
+- Mientras la plataforma esté llena, el hilo espera con `wait()` y avisa una sola vez a los observadores.
+- Al haber lugar, la cantidad de baterías aumenta en uno.
+- Se notifica a los observadores y se despierta a los demás hilos con `notifyAll()`.
+- Si el hilo es interrumpido mientras espera, se lanza `InterruptedException` y la plataforma no cambia.
+
+### `retirarBateria`
+
+```java
+public synchronized void retirarBateria(String idNave) throws InterruptedException;
+```
+
+#### Precondiciones
+
+- Ninguna sobre el estado de la plataforma: si está vacía, el hilo espera.
+
+#### Postcondiciones
+
+- Se notifica a los observadores que la nave solicita una batería.
+- Mientras la plataforma esté vacía, el hilo espera con `wait()` y avisa una sola vez a los observadores.
+- Cuando hay baterías, la cantidad disminuye en uno.
+- Se notifica a los observadores y se despierta a los demás hilos con `notifyAll()`.
+- Si el hilo es interrumpido mientras espera, se lanza `InterruptedException` y la plataforma no cambia.
+
+### `añadirObservador`, `quitarObservador` y `notificarObservadores`
+
+```java
+public void añadirObservador(ObservadorPlataforma observador);
+public void quitarObservador(ObservadorPlataforma observador);
+public void notificarObservadores(String msj);
+```
+
+#### Precondiciones
+
+- `observador` no debe ser `null`.
+
+#### Postcondiciones
+
+- `añadirObservador` registra al observador; no comprueba duplicados.
+- `quitarObservador` lo elimina; si no estaba registrado, no hace nada.
+- `notificarObservadores` invoca `actualizar(msj)` en cada observador registrado.
+
+### `getCantBaterias` y `getCapacidadMaxima`
+
+```java
+public synchronized int getCantBaterias();
+public int getCapacidadMaxima();
+```
+
+#### Postcondiciones
+
+- Devuelven la cantidad actual de baterías y la capacidad máxima. No modifican la plataforma.
+
+---
+
+## `GeneradoraDeEnergia`
+
+### Responsabilidad
+
+Productor del problema Productor-Consumidor. Se ejecuta en su propio hilo y deposita baterías en la plataforma.
+
+### Constructor
+
+```java
+public GeneradoraDeEnergia(String id, PlataformaDeCarga plataforma, int tiempoProduccionMs) throws NaveInvalidaException;
+```
+
+#### Precondiciones
+
+- `id` y `plataforma` no deben ser `null`.
+
+#### Postcondiciones
+
+- Si `id` está en blanco o `tiempoProduccionMs` no es positivo, se lanza `NaveInvalidaException` y no se crea el objeto.
+- En caso contrario, queda lista para ejecutarse y en estado activo.
+
+### `run`
+
+```java
+public void run();
+```
+
+#### Postcondiciones
+
+- Mientras esté activa, repite: esperar `tiempoProduccionMs` y depositar una batería en la plataforma.
+- Si el hilo es interrumpido, termina y conserva la marca de interrupción.
+
+### `detener`
+
+```java
+public void detener();
+```
+
+#### Postcondiciones
+
+- Marca la generadora como inactiva; el ciclo termina al completar la iteración en curso.
+- Si el hilo está esperando en la plataforma, solo se interrumpe con `Thread.interrupt()`.
+
+---
+
+## `NaveConsumidora`
+
+### Responsabilidad
+
+Consumidor del problema Productor-Consumidor. Se ejecuta en su propio hilo y retira baterías de la plataforma.
+
+### Constructor
+
+```java
+public NaveConsumidora(String id, PlataformaDeCarga plataforma, int tiempoConsumoMs) throws NaveInvalidaException;
+```
+
+#### Precondiciones
+
+- `id` y `plataforma` no deben ser `null`.
+
+#### Postcondiciones
+
+- Si `id` está en blanco o `tiempoConsumoMs` no es positivo, se lanza `NaveInvalidaException` y no se crea el objeto.
+- En caso contrario, queda lista para ejecutarse y en estado activa.
+
+### `run`
+
+```java
+public void run();
+```
+
+#### Postcondiciones
+
+- Mientras esté activa, repite: retirar una batería de la plataforma (esperando si no hay) y consumirla durante `tiempoConsumoMs`.
+- Si el hilo es interrumpido, termina y conserva la marca de interrupción.
+
+### `detener`
+
+```java
+public void detener();
+```
+
+#### Postcondiciones
+
+- Marca la nave como inactiva; el ciclo termina al completar la iteración en curso.
+- Si el hilo está esperando en la plataforma, solo se interrumpe con `Thread.interrupt()`.
+
+---
+
+## `UsuarioDTO`
+
+### Responsabilidad
+
+Objeto de transferencia de datos que lleva el nombre de usuario y la contraseña entre el controlador y el DAO. No contiene lógica.
+
+### Constructor
+
+```java
+public UsuarioDTO(String nombreUsuario, String contrasenia);
+```
+
+#### Precondiciones
+
+- Ninguna. El DTO no valida los valores; la validación de campos vacíos la realiza `ControladorAcceso`.
+
+#### Postcondiciones
+
+- Almacena los valores recibidos.
+
+#### Invariantes
+
+- El objeto es inmutable: no ofrece operaciones de modificación.
+
+### `getNombreUsuario` y `getContrasenia`
+
+#### Postcondiciones
+
+- Devuelven los valores almacenados.
+
+---
+
+## `IUsuarioDAO` y `UsuarioDAO`
+
+### Responsabilidad
+
+`IUsuarioDAO` define las operaciones de persistencia de usuarios y `UsuarioDAO` las implementa con JDBC sobre H2. Es la única clase que ejecuta consultas SQL sobre la tabla `usuario`. Las consultas usan `PreparedStatement` y cierran la conexión al terminar.
+
+### `registrar`
+
+```java
+void registrar(UsuarioDTO usuario) throws Exception;
+```
+
+#### Precondiciones
+
+- `usuario` no debe ser `null`.
+- No debe existir un usuario con el mismo nombre.
+
+#### Postcondiciones
+
+- Se inserta una fila con el nombre y la contraseña del usuario.
+- Si el nombre ya existe o falla la conexión, se lanza una excepción y no se inserta nada.
+
+### `existeUsuario`
+
+```java
+boolean existeUsuario(String nombreUsuario) throws Exception;
+```
+
+#### Precondiciones
+
+- La tabla `usuario` debe existir.
+
+#### Postcondiciones
+
+- Devuelve `true` si hay un usuario con ese nombre. No modifica los datos.
+
+### `validarCredenciales`
+
+```java
+boolean validarCredenciales(String nombreUsuario, String contrasenia) throws Exception;
+```
+
+#### Precondiciones
+
+- La tabla `usuario` debe existir.
+
+#### Postcondiciones
+
+- Devuelve `true` solo si existe un usuario con ese nombre y esa contraseña exactos. No modifica los datos.
+
+---
+
+## `ConexionBD` e `InicializadorBD`
+
+### Responsabilidad
+
+`ConexionBD` entrega conexiones JDBC a la base H2 embebida en archivo (`jdbc:h2:./data/nave_interestelar`). `InicializadorBD` asegura que exista el esquema.
+
+### `obtenerConexion`
+
+```java
+public static Connection obtenerConexion() throws SQLException;
+```
+
+#### Postcondiciones
+
+- Devuelve una conexión nueva; quien la solicita es responsable de cerrarla.
+- Si no puede abrirse, se lanza `SQLException`.
+
+### `inicializar`
+
+```java
+public static void inicializar() throws SQLException;
+```
+
+#### Postcondiciones
+
+- La tabla `usuario` existe al terminar. Si ya existía, no se modifica ni se pierden sus datos, por lo que puede invocarse más de una vez.
+- Si falla la conexión, se lanza `SQLException`.

@@ -1,36 +1,30 @@
 package modelo.motorwarp;
 
-import modelo.bitacora.Evento;
-
 class PreparandoSalto implements EstadoWarp {
-
     private final MotorWarp motor;
+    private int turnosCompletados;
 
-    PreparandoSalto(MotorWarp motor){
+    PreparandoSalto(MotorWarp motor, int turnosCompletados) {
         this.motor = motor;
-    }
-
-
-    @Override
-    public String toString(){
-        return "Preparando salto";
+        this.turnosCompletados = turnosCompletados;
     }
 
     @Override
-    public Evento prepararSalto(){
-
-        return motor.registrarError();
+    public ResultadoSalto saltar() {
+        turnosCompletados++;
+        if (turnosCompletados >= 2) {
+            motor.cambiarEstado(new Disponible(motor));
+        }
+        return motor.resultado(TipoResultadoSalto.SALTO_NORMAL, 1, "Salto normal durante la preparacion Warp");
     }
 
     @Override
-    public Evento saltar(){
-        return motor.cambiarEstado(new EnWarp(motor));
+    public ResultadoSalto saltarWarp() {
+        return saltar();
     }
 
     @Override
-    public Evento enfriar(){
-
-        return motor.registrarError();
+    public String toString() {
+        return "Preparando salto (" + turnosCompletados + "/2)";
     }
-
 }

@@ -3,16 +3,16 @@ package modelo.mision;
 import java.util.ArrayList;
 
 public class InformeMision {
-    private String misionEjecutada;
-    private ResultadoMision resultado;
-    private ArrayList<String> accionesPrincipales;
+    private final String misionEjecutada;
+    private final ResultadoMision resultado;
+    private final ArrayList<String> accionesPrincipales;
 
-    private int combustibleConsumido;
-    private int energiaConsumida;
-    private int desgasteGenerado;
+    private final int combustibleConsumido;
+    private final int energiaConsumida;
+    private final int desgasteGenerado;
 
-    private String estadoFinalNave;
-    private ArrayList<String> observaciones;
+    private final String estadoFinalNave;
+    private final ArrayList<String> observaciones;
 
     public InformeMision(
             String misionEjecutada,
@@ -26,12 +26,12 @@ public class InformeMision {
     {
         this.misionEjecutada = misionEjecutada;
         this.resultado = resultado;
-        this.accionesPrincipales = accionesPrincipales;
+        this.accionesPrincipales =  new ArrayList<>(accionesPrincipales);
         this.combustibleConsumido = combustibleConsumido;
         this.energiaConsumida = energiaConsumida;
         this.desgasteGenerado = desgasteGenerado;
         this.estadoFinalNave = estadoFinalNave;
-        this.observaciones = observaciones;
+        this.observaciones =  new ArrayList<>(observaciones);
     }
 
     public String getMisionEjecutada() {
@@ -73,18 +73,41 @@ public class InformeMision {
     protected void agregarObservacion(String observacion) {
         observaciones.add(observacion);
     }
-
+    
     @Override
     public String toString() {
-        return "Informe de Mision\n"
-                + "Mision ejecutada: " + misionEjecutada + "\n"
-                + "Resultado: " + resultado + "\n"
-                + "Acciones principales: " + accionesPrincipales + "\n"
-                + "Recursos consumidos:\n"
-                + "  Combustible: " + combustibleConsumido + "\n"
-                + "  Energia: " + energiaConsumida + "\n"
-                + "  Desgaste generado: " + desgasteGenerado + "\n"
-                + "Estado final de la nave: " + estadoFinalNave + "\n"
-                + "Observaciones: " + observaciones;
+        String texto = "";
+
+        texto += "INFORME DE MISION\n";
+        texto += "Mision ejecutada: " + misionEjecutada + "\n";
+        texto += "Resultado: " + resultado + "\n\n";
+
+        texto += "ACCIONES PRINCIPALES:\n";
+        if (accionesPrincipales.isEmpty()) {
+            texto += "  Ninguna accion registrada\n";
+        } else {
+            for (String accion : accionesPrincipales) {
+                texto += "  - " + accion + "\n";
+            }
+        }
+
+        texto += "\nRECURSOS CONSUMIDOS:\n";
+        texto += "  Combustible: " + combustibleConsumido + "\n";
+        texto += "  Energia: " + energiaConsumida + "\n";
+        texto += "  Desgaste generado: " + desgasteGenerado + "\n";
+
+        texto += "\nESTADO FINAL DE LA NAVE:\n";
+        texto += estadoFinalNave + "\n";
+
+        texto += "\nOBSERVACIONES:\n";
+        if (observaciones.isEmpty()) {
+            texto += "  Ninguna registrada\n";
+        } else {
+            for (String observacion : observaciones) {
+                texto += "  - " + observacion + "\n";
+            }
+        }
+
+        return texto;
     }
 }

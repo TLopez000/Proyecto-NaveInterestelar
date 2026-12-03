@@ -1,7 +1,5 @@
 package modelo.motorwarp;
 
-import modelo.bitacora.Evento;
-
 class Enfriamiento implements EstadoWarp {
     private final MotorWarp motor;
 
@@ -10,25 +8,18 @@ class Enfriamiento implements EstadoWarp {
     }
 
     @Override
-    public String toString(){
+    public ResultadoSalto saltar() {
+        motor.cambiarEstado(new PreparandoSalto(motor, 0));
+        return motor.resultado(TipoResultadoSalto.ENFRIAMIENTO, 1, "Salto normal durante el enfriamiento");
+    }
+
+    @Override
+    public ResultadoSalto saltarWarp() {
+        return saltar();
+    }
+
+    @Override
+    public String toString() {
         return "Enfriamiento";
     }
-
-    @Override
-    public Evento prepararSalto(){
-        return motor.registrarError();
-    }
-
-    @Override
-    public Evento saltar(){
-
-        return motor.registrarError();
-    }
-
-    @Override
-    public Evento enfriar(){
-
-        return motor.registrarError();
-    }
-
 }

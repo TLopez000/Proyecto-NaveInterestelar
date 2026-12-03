@@ -1,5 +1,6 @@
 package modelo.tripulacion;
 
+import modelo.excepciones.TripulanteInvalidoException;
 import modelo.haberes.AdicionalConsejeros;
 import modelo.haberes.Antiguedad;
 import modelo.haberes.Liquidacion;
@@ -7,6 +8,7 @@ import modelo.haberes.SubsidioOrigen;
 import modelo.haberes.SueldoBase;
 
 public class Tripulante {
+    private static int identificadores = 0;
     private final int id;
     private final int antiguedad;
     private final String nombre;
@@ -14,21 +16,24 @@ public class Tripulante {
     private final Origen planetaOrigen;
     private int cantidadConsejos;
 
-    public Tripulante(int id, int antiguedad, String nombre, Cargo cargo, Origen planetaOrigen) {
+    public Tripulante(int antiguedad, String nombre, Cargo cargo, Origen planetaOrigen) throws TripulanteInvalidoException {
         if (antiguedad < 0) {
-            throw new IllegalArgumentException("La antiguedad no puede ser negativa");
+            throw new TripulanteInvalidoException("La antiguedad no puede ser negativa");
         }
-        if (nombre == null || nombre.isBlank()) {
-            throw new IllegalArgumentException("El nombre no puede ser nulo ni vacio");
+        if (antiguedad > 100) {
+            throw new TripulanteInvalidoException("La antiguedad no es valida");
+        }
+        if (nombre == null || nombre.isBlank() || nombre.length() < 3 || nombre.length() > 15) {
+            throw new TripulanteInvalidoException("Nombre invalido");
         }
         if (cargo == null) {
-            throw new IllegalArgumentException("El cargo no puede ser nulo");
+            throw new TripulanteInvalidoException("El cargo no puede ser nulo");
         }
         if (planetaOrigen == null) {
-            throw new IllegalArgumentException("El origen no puede ser nulo");
+            throw new TripulanteInvalidoException("El origen no puede ser nulo");
         }
 
-        this.id = id;
+        this.id = identificadores++;
         this.antiguedad = antiguedad;
         this.nombre = nombre;
         this.cargo = cargo;
@@ -45,9 +50,11 @@ public class Tripulante {
         return liquidacion;
     }
 
-    public void registrarConsejo(){
+    public void registrarConsejo() throws TripulanteInvalidoException {
         if (this.cargo.equals(Cargo.CONSEJERO))
             this.cantidadConsejos++;
+        else
+            throw new TripulanteInvalidoException("El tripulante no es consejero");
     }
 
     public int getCantidadConsejos() {return cantidadConsejos;}
@@ -73,9 +80,37 @@ public class Tripulante {
     }
 
     @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof Tripulante)) {
+            return false;
+        }
+        Tripulante tripulante = (Tripulante) o;
+        return antiguedad == tripulante.getAntiguedad() &&
+            cargo == tripulante.getCargo() &&
+            planetaOrigen == tripulante.getPlanetaOrigen() &&
+            nombre.equals(tripulante.getNombre());
+    }
+
+    @Override
+    public int hashCode() {
+        int hash = Integer.hashCode(antiguedad);
+        hash = 31 * hash + this.cargo.hashCode();
+        hash = 17 * hash + this.nombre.hashCode();
+        hash = 7 * hash + this.planetaOrigen.hashCode();
+        return hash;
+    }
+
+    @Override
     public String toString() {
-        return nombre + " " + cargo
+        String consejos = "";
+        if (this.cargo.equals(Cargo.CONSEJERO)){
+            consejos = " Consejos: " + this.cantidadConsejos;
+        }
+        return nombre + " - " + cargo
                 + " Planeta de Origen: " + planetaOrigen
-                + " Antiguedad: " + antiguedad;
+                + " Antiguedad: " + antiguedad + consejos;
     }
 }
